@@ -146,7 +146,8 @@ const REFS={
  i24:{lo:5.9,hi:16.25,unit:1,txt:'caixa 6 cores 15 ml',url:'https://www.magazineluiza.com.br/busca/guache+22ml'}
 };
 const refCost=it=>{const r=REFS[it.id];if(!r||!r.unit)return null;const n=buy(it),k=Math.ceil(n/(r.per||1));return[r.lo*k,r.hi*k]};
-const CANAIS=['Mercado Livre','Shopee','Loja hospitalar/papelaria online','Outros'];
+const CANAIS=['Mercado Livre','Shopee','Lojão do Real','Toureiro','Papelaria online','Outros'];
+const LOJAS_FIXAS=['Lojão do Real','Toureiro'];
 
 // ---------- persistência ----------
 function pull(snap){try{const d=typeof snap.data==='function'?snap.data():snap;return d&&d.json?d.json:null}catch(e){return null}}
@@ -156,7 +157,8 @@ function migrate(o){
     o.items.forEach(i=>{if(i.id!=='i24'&&!i.kids.includes('larissa'))i.kids.push('larissa')});
     o.nid=Math.max(o.nid||0,25);o.v=2;
   }
-  o.ship=o.ship||{};o.have=o.have||{};return o;
+  o.ship=o.ship||{};o.have=o.have||{};
+  Object.values(o.offers||{}).forEach(l=>l.forEach(x=>{if(x.canal==='Loja hospitalar/papelaria online')x.canal='Papelaria online'}));return o;
 }
 function load(json){try{const o=JSON.parse(json);if(o&&Array.isArray(o.items)){S=migrate(o);lastJson=json;return true}}catch(e){}return false}
 function save(){
@@ -350,7 +352,7 @@ document.addEventListener('click',e=>{
   else if(a==='addoff'){
     const p=parseFloat(($('pr-'+id).value||'').replace(',','.')),st=$('st-'+id).value.trim(),u=$('ur-'+id).value.trim();
     if(!(p>0)){$('pr-'+id).focus();return}
-    const o={store:st,canal:$('cn-'+id).value,price:p,url:/^https:\/\//.test(u)?u:''};
+    const cn=$('cn-'+id).value,o={store:st||(LOJAS_FIXAS.includes(cn)?cn:''),canal:cn,price:p,url:/^https:\/\//.test(u)?u:''};
     if($('md-'+id).value==='pack'){const q=Math.max(1,parseInt($('pq-'+id).value)||buy(find(id)));o.qty=q;o.total=p;o.price=p/q;o.resell=$('rs-'+id).checked}
     (S.offers[id]=S.offers[id]||[]).push(o);commit();
   }
