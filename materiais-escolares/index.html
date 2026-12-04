@@ -99,7 +99,7 @@ const SEED=[
 ];
 function seed(){return{v:2,nid:SEED.length+1,
  items:SEED.map((s,i)=>({id:'i'+(i+1),cat:s[0],qty:s[1],name:s[2],q:s[3],kids:s[2].includes('guache')?['larissa']:['melissa','laissa','larissa']})),
- offers:{},bought:{},ship:{}}}
+ offers:{},bought:{},ship:{},have:{}}}
 let S=seed(), tab='compras', filt='todos', kidSel='melissa', open={}, lastJson='', pending=false, ref=null, timer=null;
 
 const $=id=>document.getElementById(id);
@@ -107,12 +107,14 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const kname=id=>(KIDS.find(k=>k.id===id)||{}).name||id;
 const need=it=>it.qty*it.kids.length;
+const have=it=>Math.min((S.have&&S.have[it.id])||0,need(it));
+const buy=it=>Math.max(0,need(it)-have(it));
 const offs=it=>(S.offers[it.id]||[]).filter(o=>o.price>0);
 // Custo para comprar a quantidade necessária: oferta por unidade (price) ou por kit/pacote (qty un. por total).
 // cashOf = o que se paga de fato (kits inteiros). costOf = base de cálculo: se as sobras serão revendidas (o.resell), conta só as unidades necessárias.
-const cashOf=(it,o,n=need(it))=>o.qty>1?Math.ceil(n/o.qty)*o.total:o.price*n;
-const costOf=(it,o,n=need(it))=>o.resell&&o.qty>1?o.price*n:cashOf(it,o,n);
-const sobra=(it,o,n=need(it))=>o.qty>1?Math.ceil(n/o.qty)*o.qty-n:0;
+const cashOf=(it,o,n=buy(it))=>o.qty>1?Math.ceil(n/o.qty)*o.total:o.price*n;
+const costOf=(it,o,n=buy(it))=>o.resell&&o.qty>1?o.price*n:cashOf(it,o,n);
+const sobra=(it,o,n=buy(it))=>o.qty>1?Math.ceil(n/o.qty)*o.qty-n:0;
 const best=it=>{const o=offs(it);return o.length?o.reduce((a,b)=>costOf(it,b)<costOf(it,a)?b:a):null};
 const worst=it=>{const o=offs(it);return o.length?Math.max(...o.map(x=>costOf(it,x))):null};
 
@@ -143,7 +145,7 @@ const REFS={
  i23:{lo:11.16,hi:18.99,unit:1,txt:'toalhinha de mão infantil (avulsa R$ 18,99; kit de 4 ≈ R$ 11,16 cada)',url:'https://www.magazineluiza.com.br/busca/toalha+mao',warn:'Item opcional segundo a lista.'},
  i24:{lo:5.9,hi:16.25,unit:1,txt:'caixa 6 cores 15 ml',url:'https://www.magazineluiza.com.br/busca/guache+22ml'}
 };
-const refCost=it=>{const r=REFS[it.id];if(!r||!r.unit)return null;const n=need(it),k=Math.ceil(n/(r.per||1));return[r.lo*k,r.hi*k]};
+const refCost=it=>{const r=REFS[it.id];if(!r||!r.unit)return null;const n=buy(it),k=Math.ceil(n/(r.per||1));return[r.lo*k,r.hi*k]};
 const CANAIS=['Mercado Livre','Shopee','Loja hospitalar/papelaria online','Outros'];
 
 // ---------- persistência ----------
@@ -154,7 +156,7 @@ function migrate(o){
     o.items.forEach(i=>{if(i.id!=='i24'&&!i.kids.includes('larissa'))i.kids.push('larissa')});
     o.nid=Math.max(o.nid||0,25);o.v=2;
   }
-  o.ship=o.ship||{};return o;
+  o.ship=o.ship||{};o.have=o.have||{};return o;
 }
 function load(json){try{const o=JSON.parse(json);if(o&&Array.isArray(o.items)){S=migrate(o);lastJson=json;return true}}catch(e){}return false}
 function save(){
@@ -186,8 +188,9 @@ try{const j=localStorage.getItem('materiais2027');if(j)load(j)}catch(e){}
 function totals(){
   let est=0,spent=0,eco=0,done=0,unp=0,rest=0,pay=0;
   for(const it of S.items){
-    const n=need(it);if(!n)continue;
+    if(!need(it))continue;const n=buy(it);
     const b=best(it),w=worst(it),bo=S.bought[it.id];
+    if(!n&&!bo){done++;continue}
     if(bo){done++;spent+=bo.price>0?bo.price*n:(b?cashOf(it,b,n):0)}
     else{ if(b){rest+=costOf(it,b,n);pay+=cashOf(it,b,n)} else unp++ }
     if(b)est+=costOf(it,b,n);
@@ -211,13 +214,13 @@ function searchLinks(it){
   <a href="https://www.magazineluiza.com.br/busca/${slug}/" target="_blank" rel="noopener">Magalu</a></span>`;
 }
 function itemHtml(it,compact){
-  const n=need(it),b=best(it),bo=S.bought[it.id],o=offs(it);
+  const n=buy(it),h0=have(it),b=best(it),bo=S.bought[it.id],o=offs(it),ok=bo||(!n&&need(it)>0);
   const isOpen=open[it.id];
-  let h=`<div class="item ${bo?'done':''}"><div class="top">
+  let h=`<div class="item ${ok?'done':''}"><div class="top">
   <input type="checkbox" ${bo?'checked':''} data-a="buy" data-id="${it.id}" title="Marcar como comprado">
   <div class="nm"><strong>${esc(it.name)}</strong>
-   <div class="meta">${it.qty} por aluna × ${it.kids.length} = <b>${n} ${n===1?'unidade':'unidades'}</b>
-   ${REFS[it.id]&&REFS[it.id].warn?' · <span style="color:var(--warn)">⚠️ conferir</span>':''}${b?` · melhor: <b>${brl(costOf(it,b))}</b> (≈ ${brl(costOf(it,b)/n)}/un.) · ${esc(b.store||'—')}${b.qty>1?` · kit de ${b.qty}`:''}${sobra(it,b)?` · paga ${brl(cashOf(it,b))}, sobram ${sobra(it,b)} un.${b.resell?' (revender)':''}`:''}`:' · <span style="color:var(--warn)">sem preço ainda</span>'}</div>
+   <div class="meta">${it.qty} por aluna × ${it.kids.length} = ${need(it)} un.${h0?` − já temos ${h0} =`:' →'} ${n?`<b>comprar ${n}</b>`:'<b style="color:var(--ok)">✓ já temos tudo</b>'}
+   ${REFS[it.id]&&REFS[it.id].warn?' · <span style="color:var(--warn)">⚠️ conferir</span>':''}${b&&n?` · melhor: <b>${brl(costOf(it,b))}</b> (≈ ${brl(costOf(it,b)/n)}/un.) · ${esc(b.store||'—')}${b.qty>1?` · kit de ${b.qty}`:''}${sobra(it,b)?` · paga ${brl(cashOf(it,b))}, sobram ${sobra(it,b)} un.${b.resell?' (revender)':''}`:''}`:' · <span style="color:var(--warn)">sem preço ainda</span>'}</div>
    ${compact?'':`<div>${chips(it)}</div>`}
   </div>
   <button class="btn g" data-a="tog" data-id="${it.id}">${isOpen?'Fechar':'Preços'}${o.length?' ('+o.length+')':''}</button></div>`;
@@ -234,7 +237,7 @@ function itemHtml(it,compact){
     if(R){const c=refCost(it);h+=`<div class="note">📊 <b>Referência de busca (não confirmada, sem data):</b> ${brl(R.lo)}${R.hi!==R.lo?' – '+brl(R.hi):''} · ${esc(R.txt)}${c?` → para ${n} un.: <b>${brl(c[0])}${c[1]!==c[0]?' – '+brl(c[1]):''}</b>`:''} · <a href="${esc(R.url)}" target="_blank" rel="noopener">ver fonte</a>${R.warn?`<br>⚠️ ${esc(R.warn)}`:''}${R.lote?'<br>📦 Avaliar lote/frete.':''}</div>`}
     h+=`<div class="row"><select id="cn-${it.id}">${CANAIS.map(c=>`<option>${c}</option>`).join('')}</select><input type="text" placeholder="Loja" id="st-${it.id}" style="flex:1;min-width:110px"><select id="md-${it.id}" data-a="mode" data-id="${it.id}"><option value="unit">Preço por unidade</option><option value="pack">Valor total do kit/pacote</option></select><input type="number" step="0.01" min="0" placeholder="R$" class="sm" id="pr-${it.id}"><input type="number" min="1" class="qty" id="pq-${it.id}" value="${n}" title="Quantas unidades vêm no kit/pacote" style="display:none"><label class="meta" id="rl-${it.id}" style="display:none;align-self:center"><input type="checkbox" id="rs-${it.id}"> vou revender/aproveitar as sobras (conta só o que preciso)</label><span class="meta" id="pl-${it.id}" style="align-self:center"></span><input type="url" placeholder="Link (https://…)" id="ur-${it.id}" style="flex:2;min-width:140px"><button class="btn" data-a="addoff" data-id="${it.id}">Salvar preço</button></div>
     <div class="row" style="align-items:center"><span class="meta">Buscar em:</span>${searchLinks(it)}</div>
-    <div class="row" style="align-items:center"><span class="meta">Qtd por aluna:</span><input type="number" min="0" class="qty" value="${it.qty}" data-a="qty" data-id="${it.id}"><button class="btn g" data-a="delitem" data-id="${it.id}">Excluir item</button></div>`;
+    <div class="row" style="align-items:center"><span class="meta">Qtd por aluna:</span><input type="number" min="0" class="qty" value="${it.qty}" data-a="qty" data-id="${it.id}"><span class="meta">Já temos (unid. no total):</span><input type="number" min="0" class="qty" value="${h0||''}" placeholder="0" data-a="have" data-id="${it.id}" title="Sobrou do ano passado"><button class="btn g" data-a="delitem" data-id="${it.id}">Excluir item</button></div>`;
     if(bo)h+=`<div class="row" style="align-items:center"><span class="meta">Preço pago (unid.):</span><input type="number" step="0.01" min="0" class="sm" value="${bo.price||''}" placeholder="${b?(costOf(it,b)/n).toFixed(2):''}" data-a="paid" data-id="${it.id}"></div>`;
     h+=`</div>`;
   }
@@ -248,7 +251,7 @@ function listHtml(){
       const bo=S.bought[it.id],R=REFS[it.id];
       if(qtxt&&!(it.name+' '+(it.q||'')).toLowerCase().includes(qtxt.toLowerCase()))return false;
       if(canalF&&!(S.offers[it.id]||[]).some(o=>o.canal===canalF))return false;
-      return filt==='faltam'?!bo:filt==='comprados'?!!bo:filt==='sempreco'?(!bo&&!best(it)):filt==='alerta'?!!(R&&R.warn):filt==='lote'?!!(R&&(R.lote||(R.per>1))):true;
+      return filt==='faltam'?(!bo&&buy(it)>0):filt==='comprados'?(!!bo||buy(it)===0):filt==='sempreco'?(!bo&&buy(it)>0&&!best(it)):filt==='alerta'?!!(R&&R.warn):filt==='lote'?!!(R&&(R.lote||(R.per>1))):true;
     });
     if(!its.length)continue;
     h+=`<h2>${CATS[c]}</h2>`+its.map(it=>itemHtml(it)).join('');
@@ -256,7 +259,7 @@ function listHtml(){
   return h||`<div class="empty">Nada por aqui.</div>`;
 }
 function viewCompras(){
-  const fl=[['todos','Todos'],['faltam','Faltam'],['comprados','Comprados'],['sempreco','Sem preço'],['alerta','⚠️ Conferir'],['lote','📦 Lote/frete']];
+  const fl=[['todos','Todos'],['faltam','Faltam'],['comprados','Comprados / já temos'],['sempreco','Sem preço'],['alerta','⚠️ Conferir'],['lote','📦 Lote/frete']];
   let h=`<div class="row" style="margin:0 0 8px"><input type="text" id="srch" placeholder="🔎 Buscar item…" value="${esc(qtxt)}" style="flex:1"><select id="canalf" data-a="canalf"><option value="">Todos os canais</option>${CANAIS.map(c=>`<option ${canalF===c?'selected':''}>${c}</option>`).join('')}</select></div>
   <div class="filters">${fl.map(f=>`<button class="f ${filt===f[0]?'on':''}" data-a="filt" data-v="${f[0]}">${f[1]}</button>`).join('')}</div>
   <div class="note">As quantidades já estão <b>somadas para todas as filhas marcadas</b> (Melissa + Laíssa). Comprar junto costuma sair mais barato. Toque em <b>Preços</b> para anotar o valor encontrado em cada loja; o menor preço fica destacado.</div>`;
@@ -269,7 +272,7 @@ function viewCompras(){
 }
 function viewFilha(){
   const k=kidSel,its=S.items.filter(it=>it.kids.includes(k));
-  let est=0,miss=0;its.forEach(it=>{const b=best(it);if(b)est+=costOf(it,b)/need(it)*it.qty;else miss++});
+  let est=0,miss=0;its.forEach(it=>{const b=best(it);if(b)est+=buy(it)?costOf(it,b)/buy(it)*it.qty:0;else miss++});
   let h=`<div class="filters">${KIDS.map(x=>`<button class="f ${k===x.id?'on':''}" data-a="kidsel" data-v="${x.id}">${x.name}</button>`).join('')}</div>`;
   if(k==='larissa'&&!its.length)h+=`<div class="note">A lista da Larissa ainda não foi informada. Se for igual à da Melissa e da Laíssa: <button class="btn" data-a="copylarissa">Usar a mesma lista</button> — ou adicione itens na aba “Lista de compras”.</div>`;
   if(k==='larissa'&&its.length)h+=`<div class="row"><button class="btn g" data-a="clearlarissa">Remover Larissa de todos os itens</button></div>`;
@@ -278,14 +281,14 @@ function viewFilha(){
     const l=its.filter(i=>i.cat===c);if(!l.length)continue;
     h+=`<h2>${CATS[c]}</h2>`+l.map(it=>{
       const b=best(it),bo=S.bought[it.id];
-      return `<div class="item ${bo?'done':''}"><div class="top"><div class="nm"><strong>${esc(it.name)}</strong><div class="meta">${it.qty} un. ${b?'· ≈ '+brl(costOf(it,b)/need(it)*it.qty):''} ${bo?'· ✓ comprado':''}</div></div></div></div>`}).join('');
+      return `<div class="item ${bo?'done':''}"><div class="top"><div class="nm"><strong>${esc(it.name)}</strong><div class="meta">${it.qty} un. ${b&&buy(it)?'· ≈ '+brl(costOf(it,b)/buy(it)*it.qty):''} ${have(it)?'· já temos '+have(it)+' (total)':''} ${bo?'· ✓ comprado':''}</div></div></div></div>`}).join('');
   }
   return h;
 }
 function storeGroups(){
   const by={},none=[];
   for(const it of S.items){
-    if(!need(it)||S.bought[it.id])continue;
+    if(!buy(it)||S.bought[it.id])continue;
     const b=best(it);
     if(!b){none.push(it);continue}
     const k=(b.store||'Sem nome').trim();(by[k]=by[k]||[]).push([it,b]);
@@ -297,9 +300,9 @@ function orderText(){
   for(const s of Object.keys(by).sort()){
     const sub=by[s].reduce((a,[it,b])=>a+cashOf(it,b),0),fr=S.ship[s]||0;
     t+=`\n== ${s} == subtotal ${brl(sub)}${fr?` + frete ${brl(fr)} = ${brl(sub+fr)}`:' (frete a confirmar)'}\n`;
-    by[s].forEach(([it,b])=>t+=`- ${need(it)}x ${it.name} (${b.qty>1?'kit de '+b.qty+' por '+brl(b.total):brl(b.price)+' un.'} → ${brl(cashOf(it,b))})\n`);
+    by[s].forEach(([it,b])=>t+=`- ${buy(it)}x ${it.name} (${b.qty>1?'kit de '+b.qty+' por '+brl(b.total):brl(b.price)+' un.'} → ${brl(cashOf(it,b))})\n`);
   }
-  if(none.length){t+='\n== Sem preço ainda ==\n';none.forEach(it=>t+=`- ${need(it)}x ${it.name}\n`)}
+  if(none.length){t+='\n== Sem preço ainda ==\n';none.forEach(it=>t+=`- ${buy(it)}x ${it.name}\n`)}
   return t;
 }
 function viewLojas(){
@@ -309,18 +312,18 @@ function viewLojas(){
   let grand=0;
   for(const s of names){
     const sub=by[s].reduce((a,[it,b])=>a+cashOf(it,b),0),fr=S.ship[s],tot=sub+(fr||0);grand+=tot;
-    const un=by[s].reduce((a,[it])=>a+need(it),0);
+    const un=by[s].reduce((a,[it])=>a+buy(it),0);
     h+=`<div class="store"><h3><span>${esc(s)}</span><span>${brl(tot)}</span></h3>
     <div class="row" style="align-items:center;margin:0 0 6px"><span class="meta">Subtotal ${brl(sub)} · Frete Parnaíba-PI:</span><input type="number" step="0.01" min="0" class="sm" placeholder="a confirmar" value="${fr!=null?fr:''}" data-a="ship" data-s="${esc(s)}"><span class="meta">${fr!=null?'custo médio por unidade: '+brl(tot/un):'A confirmar no carrinho'}</span></div>
-    <ul>${by[s].map(([it,b])=>`<li>${need(it)}× ${esc(it.name)} — ${brl(cashOf(it,b))}${b.qty>1?` (kit de ${b.qty}${sobra(it,b)?', sobram '+sobra(it,b):''})`:''}</li>`).join('')}</ul></div>`;
+    <ul>${by[s].map(([it,b])=>`<li>${buy(it)}× ${esc(it.name)} — ${brl(cashOf(it,b))}${b.qty>1?` (kit de ${b.qty}${sobra(it,b)?', sobram '+sobra(it,b):''})`:''}</li>`).join('')}</ul></div>`;
   }
-  if(none.length)h+=`<div class="store"><h3><span>Ainda sem preço</span><span>${none.length}</span></h3><ul>${none.map(it=>`<li>${need(it)}× ${esc(it.name)}</li>`).join('')}</ul></div>`;
+  if(none.length)h+=`<div class="store"><h3><span>Ainda sem preço</span><span>${none.length}</span></h3><ul>${none.map(it=>`<li>${buy(it)}× ${esc(it.name)}</li>`).join('')}</ul></div>`;
   if(names.length)h+=`<div class="store"><h3><span>Total com frete informado</span><span>${brl(grand)}</span></h3><div class="row"><button class="btn" data-a="copy">Copiar lista de compras</button></div><textarea id="exp" readonly style="display:none;width:100%;height:160px;margin-top:8px"></textarea></div>`;
   return h;
 }
 function render(){
   const t=totals();
-  $('cards').innerHTML=`<div class="c"><span>Comprados</span><b>${t.done}/${t.total}</b></div>
+  $('cards').innerHTML=`<div class="c"><span>Resolvidos (comprados ou já temos)</span><b>${t.done}/${t.total}</b></div>
   <div class="c"><span>Total estimado (base de cálculo)</span><b>${brl(t.est)}</b></div>
   <div class="c"><span>Já gasto</span><b>${brl(t.spent)}</b></div>
   <div class="c"><span>Falta (base de cálculo)</span><b>${brl(t.rest)}</b></div>
@@ -348,7 +351,7 @@ document.addEventListener('click',e=>{
     const p=parseFloat(($('pr-'+id).value||'').replace(',','.')),st=$('st-'+id).value.trim(),u=$('ur-'+id).value.trim();
     if(!(p>0)){$('pr-'+id).focus();return}
     const o={store:st,canal:$('cn-'+id).value,price:p,url:/^https:\/\//.test(u)?u:''};
-    if($('md-'+id).value==='pack'){const q=Math.max(1,parseInt($('pq-'+id).value)||need(find(id)));o.qty=q;o.total=p;o.price=p/q;o.resell=$('rs-'+id).checked}
+    if($('md-'+id).value==='pack'){const q=Math.max(1,parseInt($('pq-'+id).value)||buy(find(id)));o.qty=q;o.total=p;o.price=p/q;o.resell=$('rs-'+id).checked}
     (S.offers[id]=S.offers[id]||[]).push(o);commit();
   }
   else if(a==='resell'){const o=S.offers[id][+el.dataset.i];o.resell=!o.resell;commit()}
@@ -368,6 +371,7 @@ document.addEventListener('change',e=>{
   if(a==='mode'){const pk=el.value==='pack';$('pq-'+id).style.display=pk?'':'none';$('rl-'+id).style.display=pk?'':'none';$('pl-'+id).textContent=pk?'← unidades no kit (ex.: 12). O valor digitado é o TOTAL do kit.':'';return}
   if(a==='ship'){const v=parseFloat(String(el.value).replace(',','.'));if(v>=0)S.ship[el.dataset.s]=v;else delete S.ship[el.dataset.s];commit();return}
   if(a==='canalf'){canalF=el.value;render();return}
+  if(a==='have'){S.have=S.have||{};const v=Math.max(0,parseInt(el.value)||0);if(v)S.have[id]=v;else delete S.have[id];commit();return}
   if(a==='qty'){find(id).qty=Math.max(0,parseInt(el.value)||0);commit()}
   else if(a==='paid'){const p=parseFloat(String(el.value).replace(',','.'));S.bought[id].price=p>0?p:0;commit()}
 });
