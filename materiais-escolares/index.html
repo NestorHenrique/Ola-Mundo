@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Materiais Escolares 2027 – Compras das meninas</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1d2433;--mut:#6b7385;--line:#e4e7ef;--pri:#2f55d4;--ok:#1a8f5a;--warn:#c77a00;--best:#e6f6ee;
+--m:#d6336c;--l:#7048e8;--r:#e67700}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0 0 2px}
+.sub{color:var(--mut);margin:0 0 14px}
+.sync{font-size:12px;color:var(--mut)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.c b{display:block;font-size:20px;margin-top:2px}
+.c span{font-size:12px;color:var(--mut)}
+.bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin:6px 0 14px}
+.bar i{display:block;height:100%;background:var(--ok);width:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab{border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit;color:var(--ink)}
+.tab.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.filters{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap;align-items:center}
+.f{border:0;background:none;color:var(--mut);cursor:pointer;font:inherit;padding:4px 8px;border-radius:8px}
+.f.on{background:#e8edff;color:var(--pri);font-weight:600}
+h2{font-size:15px;margin:18px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+.item.done{opacity:.72;background:#f1f9f5}
+.top{display:flex;gap:10px;align-items:flex-start}
+.top input[type=checkbox]{width:22px;height:22px;margin-top:2px;accent-color:var(--ok);flex:none}
+.nm{flex:1;min-width:0}
+.nm strong{display:block}
+.done .nm strong{text-decoration:line-through}
+.meta{color:var(--mut);font-size:13px}
+.chip{display:inline-block;border:1px solid currentColor;border-radius:999px;padding:1px 9px;font-size:12px;margin:2px 4px 0 0;cursor:pointer;background:#fff;font-family:inherit}
+.chip.off{opacity:.35;border-style:dashed}
+.k-melissa{color:var(--m)}.k-laissa{color:var(--l)}.k-larissa{color:var(--r)}
+.det{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+.off{display:flex;gap:8px;align-items:center;padding:4px 8px;border-radius:8px;font-size:14px}
+.off.best{background:var(--best)}
+.off .s{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:11px;background:var(--ok);color:#fff;border-radius:6px;padding:1px 6px}
+.x{border:0;background:none;color:var(--mut);cursor:pointer;font-size:16px;padding:0 4px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+input[type=text],input[type=number],input[type=url],select{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;min-width:0;background:#fff;color:var(--ink)}
+.btn{border:0;background:var(--pri);color:#fff;border-radius:8px;padding:7px 12px;font:inherit;cursor:pointer}
+.btn.g{background:#eef0f6;color:var(--ink)}
+.links a{font-size:12px;color:var(--pri);margin-right:10px;text-decoration:none;white-space:nowrap}
+.links a:hover{text-decoration:underline}
+.sm{width:90px}
+.qty{width:62px}
+.right{text-align:right;white-space:nowrap}
+.store{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.store h3{margin:0 0 6px;display:flex;justify-content:space-between;font-size:16px}
+.store ul{margin:0;padding-left:18px;color:var(--mut)}
+.note{background:#fff7e0;border:1px solid #f1dc9a;border-radius:10px;padding:10px;font-size:13px;margin:10px 0}
+.empty{color:var(--mut);padding:20px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎒 Materiais escolares</h1>
+  <p class="sub">Escola Primeira Classe · 3º, 4º e 5º ano · Melissa, Laíssa e Larissa <span class="sync" id="sync"></span></p>
+  <div class="cards" id="cards"></div>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="view"></div>
+</div>
+<script>
+const KIDS=[{id:'melissa',name:'Melissa'},{id:'laissa',name:'Laíssa'},{id:'larissa',name:'Larissa'}];
+const CATS={coletivo:'Material coletivo',individual:'Material individual'};
+const SEED=[
+['coletivo',4,'Colas de silicone para pistola','refil cola quente silicone bastão'],
+['coletivo',8,'Envelopes para folha A4','envelope plástico A4'],
+['coletivo',5,'Folhas de E.V.A. (azul, branco, bege, laranja, marrom) – abertas','folha EVA 40x60 colorida'],
+['coletivo',2,'Folhas de E.V.A. com glitter','folha EVA glitter'],
+['coletivo',1,'Folha de papel cartão','papel cartão folha'],
+['coletivo',50,'Folhas de papel cartão A4','papel cartão A4 colorido'],
+['coletivo',1,'Metro de feltro (cor de preferência)','feltro metro'],
+['coletivo',1,'Metro de chita','tecido chita metro'],
+['coletivo',1,'Metro de lona crua','lona crua metro'],
+['coletivo',1,'Resma de papel A4','resma papel sulfite A4 500 folhas'],
+['coletivo',1,'Tela para quadro 30x40 (ou outro tamanho)','tela para pintura 30x40'],
+['coletivo',2,'Tubo de cola isopor – 90g','cola isopor 90g'],
+['individual',10,'Borrachas de cabeça','borracha escolar branca'],
+['individual',4,'Cadernos de escrita capa dura – grande (ou caderno de matéria)','caderno universitário capa dura'],
+['individual',1,'Caderno de desenho capa dura – grande','caderno desenho capa dura grande'],
+['individual',1,'Caixa de lápis de cor','caixa lápis de cor'],
+['individual',1,'Caixa de pincel hidrocor fino','canetinha hidrocor ponta fina'],
+['individual',10,'Lápis de escrever','lápis preto escolar'],
+['individual',1,'Porta-lápis (estojo)','estojo escolar'],
+['individual',1,'Pincel de pelo nº 10','pincel pelo nº 10'],
+['individual',1,'Pasta transparente','pasta plástica transparente'],
+['individual',1,'Tesoura sem ponta','tesoura escolar sem ponta'],
+['individual',1,'Toalha pequena (opcional)','toalha de mão infantil']
+];
+function seed(){return{v:1,nid:SEED.length+1,
+ items:SEED.map((s,i)=>({id:'i'+(i+1),cat:s[0],qty:s[1],name:s[2],q:s[3],kids:['melissa','laissa']})),
+ offers:{},bought:{}}}
+let S=seed(), tab='compras', filt='todos', kidSel='melissa', open={}, lastJson='', pending=false, ref=null, timer=null;
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const kname=id=>(KIDS.find(k=>k.id===id)||{}).name||id;
+const need=it=>it.qty*it.kids.length;
+const offs=it=>(S.offers[it.id]||[]).filter(o=>o.price>0);
+const best=it=>{const o=offs(it);return o.length?o.reduce((a,b)=>b.price<a.price?b:a):null};
+const worst=it=>{const o=offs(it);return o.length?Math.max(...o.map(x=>x.price)):null};
+
+// ---------- persistência ----------
+function pull(snap){try{const d=typeof snap.data==='function'?snap.data():snap;return d&&d.json?d.json:null}catch(e){return null}}
+function load(json){try{const o=JSON.parse(json);if(o&&Array.isArray(o.items)){S=o;lastJson=json;return true}}catch(e){}return false}
+function save(){
+  const json=JSON.stringify(S);lastJson=json;
+  try{localStorage.setItem('materiais2027',json)}catch(e){}
+  clearTimeout(timer);pending=true;
+  timer=setTimeout(async()=>{
+    if(ref){try{await ref.set({json});$('sync').textContent='· salvo ✓'}catch(e){$('sync').textContent='· salvo só neste aparelho'}}
+    else $('sync').textContent='· salvo só neste aparelho';
+    pending=false;
+  },500);
+}
+function commit(){save();render()}
+try{const j=localStorage.getItem('materiais2027');if(j)load(j)}catch(e){}
+(async()=>{
+  try{
+    const db=await claude.use('db');
+    if(!db)return;
+    ref=db.doc('app/state');
+    ref.onSnapshot(s=>{
+      const j=pull(s);
+      if(j&&!pending&&j!==lastJson&&load(j)){render()}
+      $('sync').textContent='· sincronizado ✓';
+    },()=>{});
+  }catch(e){}
+})();
+
+// ---------- renderização ----------
+function totals(){
+  let est=0,spent=0,eco=0,done=0,unp=0,rest=0;
+  for(const it of S.items){
+    const n=need(it);if(!n)continue;
+    const b=best(it),w=worst(it),bo=S.bought[it.id];
+    if(bo){done++;spent+=(bo.price>0?bo.price:(b?b.price:0))*n}
+    else{ if(b)rest+=b.price*n; else unp++ }
+    if(b)est+=b.price*n;
+    if(b&&w&&w>b.price)eco+=(w-b.price)*n;
+  }
+  const total=S.items.filter(it=>need(it)).length;
+  return{est,spent,eco,done,total,unp,rest};
+}
+function chips(it){
+  return KIDS.map(k=>`<button class="chip k-${k.id} ${it.kids.includes(k.id)?'':'off'}" data-a="kid" data-id="${it.id}" data-k="${k.id}" title="Marcar/desmarcar ${k.name}">${k.name}</button>`).join('');
+}
+function searchLinks(it){
+  const q=encodeURIComponent(it.q||it.name),slug=encodeURIComponent((it.q||it.name).replace(/\s+/g,'-'));
+  return `<span class="links">
+  <a href="https://www.google.com/search?tbm=shop&q=${q}" target="_blank" rel="noopener">Google Shopping</a>
+  <a href="https://lista.mercadolivre.com.br/${slug}" target="_blank" rel="noopener">Mercado Livre</a>
+  <a href="https://www.amazon.com.br/s?k=${q}" target="_blank" rel="noopener">Amazon</a>
+  <a href="https://shopee.com.br/search?keyword=${q}" target="_blank" rel="noopener">Shopee</a>
+  <a href="https://www.magazineluiza.com.br/busca/${slug}/" target="_blank" rel="noopener">Magalu</a></span>`;
+}
+function itemHtml(it,compact){
+  const n=need(it),b=best(it),bo=S.bought[it.id],o=offs(it);
+  const isOpen=open[it.id];
+  let h=`<div class="item ${bo?'done':''}"><div class="top">
+  <input type="checkbox" ${bo?'checked':''} data-a="buy" data-id="${it.id}" title="Marcar como comprado">
+  <div class="nm"><strong>${esc(it.name)}</strong>
+   <div class="meta">${it.qty} por aluna × ${it.kids.length} = <b>${n} ${n===1?'unidade':'unidades'}</b>
+   ${b?` · melhor preço <b>${brl(b.price)}</b> (${esc(b.store||'—')}) → ${brl(b.price*n)}`:' · <span style="color:var(--warn)">sem preço ainda</span>'}</div>
+   ${compact?'':`<div>${chips(it)}</div>`}
+  </div>
+  <button class="btn g" data-a="tog" data-id="${it.id}">${isOpen?'Fechar':'Preços'}${o.length?' ('+o.length+')':''}</button></div>`;
+  if(isOpen){
+    h+=`<div class="det">`;
+    const list=S.offers[it.id]||[];
+    list.forEach((x,i)=>{
+      const isB=b&&x===b;
+      const nm=x.url&&/^https:\/\//.test(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.store||'loja')}</a>`:esc(x.store||'loja');
+      h+=`<div class="off ${isB?'best':''}"><span class="s">${nm}</span>${isB?'<span class="tag">menor</span>':''}<b>${brl(x.price)}</b><span class="meta">un.</span><button class="x" data-a="deloff" data-id="${it.id}" data-i="${i}" title="Remover">✕</button></div>`;
+    });
+    if(!list.length)h+=`<div class="meta">Nenhum preço salvo. Pesquise nos sites abaixo e anote aqui.</div>`;
+    h+=`<div class="row"><input type="text" placeholder="Loja" id="st-${it.id}" style="flex:1;min-width:110px"><input type="number" step="0.01" min="0" placeholder="R$ unitário" class="sm" id="pr-${it.id}"><input type="url" placeholder="Link (https://…)" id="ur-${it.id}" style="flex:2;min-width:140px"><button class="btn" data-a="addoff" data-id="${it.id}">Salvar preço</button></div>
+    <div class="row" style="align-items:center"><span class="meta">Buscar em:</span>${searchLinks(it)}</div>
+    <div class="row" style="align-items:center"><span class="meta">Qtd por aluna:</span><input type="number" min="0" class="qty" value="${it.qty}" data-a="qty" data-id="${it.id}"><button class="btn g" data-a="delitem" data-id="${it.id}">Excluir item</button></div>`;
+    if(bo)h+=`<div class="row" style="align-items:center"><span class="meta">Preço pago (unid.):</span><input type="number" step="0.01" min="0" class="sm" value="${bo.price||''}" placeholder="${b?b.price:''}" data-a="paid" data-id="${it.id}"></div>`;
+    h+=`</div>`;
+  }
+  return h+`</div>`;
+}
+function viewCompras(){
+  const fl=[['todos','Todos'],['faltam','Faltam'],['comprados','Comprados'],['sempreco','Sem preço']];
+  let h=`<div class="filters">${fl.map(f=>`<button class="f ${filt===f[0]?'on':''}" data-a="filt" data-v="${f[0]}">${f[1]}</button>`).join('')}</div>
+  <div class="note">As quantidades já estão <b>somadas para todas as filhas marcadas</b> (Melissa + Laíssa). Comprar junto costuma sair mais barato. Toque em <b>Preços</b> para anotar o valor encontrado em cada loja; o menor preço fica destacado.</div>`;
+  for(const c of Object.keys(CATS)){
+    const its=S.items.filter(it=>it.cat===c&&need(it)>0).filter(it=>{
+      const bo=S.bought[it.id];
+      return filt==='faltam'?!bo:filt==='comprados'?!!bo:filt==='sempreco'?(!bo&&!best(it)):true;
+    });
+    if(!its.length)continue;
+    h+=`<h2>${CATS[c]}</h2>`+its.map(it=>itemHtml(it)).join('');
+  }
+  if(!/<div class="item/.test(h))h+=`<div class="empty">Nada por aqui.</div>`;
+  return h+`<h2>Adicionar item</h2><div class="item"><div class="row">
+   <input type="number" min="1" value="1" class="qty" id="n-qty"><input type="text" id="n-name" placeholder="Nome do material" style="flex:2;min-width:150px">
+   <select id="n-cat"><option value="coletivo">Coletivo</option><option value="individual">Individual</option></select></div>
+   <div class="row">${KIDS.map(k=>`<label class="k-${k.id}"><input type="checkbox" class="n-kid" value="${k.id}" ${k.id!=='larissa'?'checked':''}> ${k.name}</label>`).join(' &nbsp; ')}
+   <button class="btn" data-a="additem">Adicionar</button></div></div>`;
+}
+function viewFilha(){
+  const k=kidSel,its=S.items.filter(it=>it.kids.includes(k));
+  let est=0,miss=0;its.forEach(it=>{const b=best(it);if(b)est+=b.price*it.qty;else miss++});
+  let h=`<div class="filters">${KIDS.map(x=>`<button class="f ${k===x.id?'on':''}" data-a="kidsel" data-v="${x.id}">${x.name}</button>`).join('')}</div>`;
+  if(k==='larissa'&&!its.length)h+=`<div class="note">A lista da Larissa ainda não foi informada. Se for igual à da Melissa e da Laíssa: <button class="btn" data-a="copylarissa">Usar a mesma lista</button> — ou adicione itens na aba “Lista de compras”.</div>`;
+  if(k==='larissa'&&its.length)h+=`<div class="row"><button class="btn g" data-a="clearlarissa">Remover Larissa de todos os itens</button></div>`;
+  h+=`<div class="cards"><div class="c"><span>Itens</span><b>${its.length}</b></div><div class="c"><span>Estimativa (melhores preços)</span><b>${brl(est)}</b></div><div class="c"><span>Itens sem preço</span><b>${miss}</b></div></div>`;
+  for(const c of Object.keys(CATS)){
+    const l=its.filter(i=>i.cat===c);if(!l.length)continue;
+    h+=`<h2>${CATS[c]}</h2>`+l.map(it=>{
+      const b=best(it),bo=S.bought[it.id];
+      return `<div class="item ${bo?'done':''}"><div class="top"><div class="nm"><strong>${esc(it.name)}</strong><div class="meta">${it.qty} un. ${b?'· '+brl(b.price*it.qty):''} ${bo?'· ✓ comprado':''}</div></div></div></div>`}).join('');
+  }
+  return h;
+}
+function viewLojas(){
+  const by={},none=[];
+  for(const it of S.items){
+    if(!need(it)||S.bought[it.id])continue;
+    const b=best(it);
+    if(!b){none.push(it);continue}
+    const k=(b.store||'Sem nome').trim();(by[k]=by[k]||[]).push([it,b]);
+  }
+  const names=Object.keys(by).sort();
+  let h=`<div class="note">Itens que ainda faltam comprar, agrupados pela loja de <b>menor preço</b>. Assim você junta tudo em poucos pedidos e aproveita o frete.</div>`;
+  if(!names.length&&!none.length)h+=`<div class="empty">Tudo comprado! 🎉</div>`;
+  for(const s of names){
+    const sub=by[s].reduce((a,[it,b])=>a+b.price*need(it),0);
+    h+=`<div class="store"><h3><span>${esc(s)}</span><span>${brl(sub)}</span></h3><ul>${by[s].map(([it,b])=>`<li>${need(it)}× ${esc(it.name)} — ${brl(b.price)}</li>`).join('')}</ul></div>`;
+  }
+  if(none.length)h+=`<div class="store"><h3><span>Ainda sem preço</span><span>${none.length}</span></h3><ul>${none.map(it=>`<li>${need(it)}× ${esc(it.name)}</li>`).join('')}</ul></div>`;
+  return h;
+}
+function render(){
+  const t=totals();
+  $('cards').innerHTML=`<div class="c"><span>Comprados</span><b>${t.done}/${t.total}</b></div>
+  <div class="c"><span>Total estimado</span><b>${brl(t.est)}</b></div>
+  <div class="c"><span>Já gasto</span><b>${brl(t.spent)}</b></div>
+  <div class="c"><span>Falta (estimado)</span><b>${brl(t.rest)}</b></div>
+  <div class="c"><span>Economia ao escolher o menor preço</span><b style="color:var(--ok)">${brl(t.eco)}</b></div>`;
+  $('prog').style.width=(t.total?t.done/t.total*100:0)+'%';
+  $('tabs').innerHTML=[['compras','Lista de compras'],['filha','Por filha'],['lojas','Por loja']].map(x=>`<button class="tab ${tab===x[0]?'on':''}" data-a="tab" data-v="${x[0]}">${x[1]}</button>`).join('');
+  $('view').innerHTML=tab==='compras'?viewCompras():tab==='filha'?viewFilha():viewLojas();
+}
+
+// ---------- ações ----------
+const find=id=>S.items.find(i=>i.id===id);
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-a]');if(!el)return;
+  const a=el.dataset.a,id=el.dataset.id;
+  if(el.tagName==='INPUT'||el.tagName==='SELECT')return;
+  if(a==='tab'){tab=el.dataset.v;render()}
+  else if(a==='filt'){filt=el.dataset.v;render()}
+  else if(a==='kidsel'){kidSel=el.dataset.v;render()}
+  else if(a==='tog'){open[id]=!open[id];render()}
+  else if(a==='kid'){const it=find(id),k=el.dataset.k;it.kids=it.kids.includes(k)?it.kids.filter(x=>x!==k):[...it.kids,k];commit()}
+  else if(a==='addoff'){
+    const p=parseFloat(($('pr-'+id).value||'').replace(',','.')),st=$('st-'+id).value.trim(),u=$('ur-'+id).value.trim();
+    if(!(p>0)){$('pr-'+id).focus();return}
+    (S.offers[id]=S.offers[id]||[]).push({store:st,price:p,url:/^https:\/\//.test(u)?u:''});commit();
+  }
+  else if(a==='deloff'){S.offers[id].splice(+el.dataset.i,1);commit()}
+  else if(a==='delitem'){if(el.dataset.sure){S.items=S.items.filter(i=>i.id!==id);delete S.offers[id];delete S.bought[id];commit()}else{el.dataset.sure=1;el.textContent='Confirmar exclusão'}}
+  else if(a==='additem'){
+    const name=$('n-name').value.trim();if(!name){$('n-name').focus();return}
+    const kids=[...document.querySelectorAll('.n-kid:checked')].map(x=>x.value);
+    S.items.push({id:'i'+(S.nid++),cat:$('n-cat').value,qty:Math.max(1,parseInt($('n-qty').value)||1),name,q:name,kids});commit();
+  }
+  else if(a==='copylarissa'){S.items.forEach(i=>{if(!i.kids.includes('larissa'))i.kids.push('larissa')});commit()}
+  else if(a==='clearlarissa'){S.items.forEach(i=>i.kids=i.kids.filter(k=>k!=='larissa'));commit()}
+});
+document.addEventListener('change',e=>{
+  const el=e.target,a=el.dataset.a,id=el.dataset.id;
+  if(a==='qty'){find(id).qty=Math.max(0,parseInt(el.value)||0);commit()}
+  else if(a==='paid'){const p=parseFloat(String(el.value).replace(',','.'));S.bought[id].price=p>0?p:0;commit()}
+});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset.a==='buy'){const id=el.dataset.id;if(el.checked){const b=best(find(id));S.bought[id]={price:b?b.price:0}}else delete S.bought[id];commit()}});
+render();
+</script>
+</body>
+</html>
